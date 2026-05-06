@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LC Past Paper Analyser</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+```
+body {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0a0a0f 0%, #0d1117 50%, #0a0a0f 100%);
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  color: #e2e8f0;
+}
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: #0d1117; }
+::-webkit-scrollbar-thumb { background: #2a9d8f; border-radius: 2px; }
+
+/* ── Layout ── */
+#header {
+  border-bottom: 1px solid #1e293b;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+#header .subtitle { font-size: 11px; letter-spacing: .2em; color: #0d9488; margin-bottom: 4px; }
+#header h1 { font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700; color: #f0fdfa; letter-spacing: -.02em; }
+#header .stats { text-align: right; font-size: 11px; color: #475569; }
+
+/* ── API Key bar ── */
+#apibar {
+  padding: 12px 24px;
+  border-bottom: 1px solid #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#apibar label { font-size: 11px; color: #475569; letter-spacing: .1em; white-space: nowrap; }
+#apiKeyInput {
+  flex: 1;
+  min-width: 200px;
+  background: #0d1117;
+  border: 1px solid #1e293b;
+  color: #a0aec0;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 12px;
+}
+#apiKeyInput:focus { outline: 1px solid #2a9d8f; }
+#saveKeyBtn {
+  background: #0f766e;
+  border: none;
+  color: #e2f8f5;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+#saveKeyBtn:hover { background: #0d9488; }
+#keyStatus { font-size: 11px; color: #475569; }
+#keyStatus.ok { color: #0d9488; }
+
+/* ── Subject bar ── */
+#subjectbar {
+  padding: 12px 24px;
+  border-bottom: 1px solid #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#subjectbar span { font-size: 11px; color: #475569; letter-spacing: .1em; }
+#subjectSelect {
+  background: #0d1117;
+  border: 1px solid #1e293b;
+  color: #a0aec0;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 12px;
+}
+#subjectSelect:focus { outline: 1px solid #2a9d8f; }
+.hint { font-size: 11px; color: #334155; }
+
+/* ── Tabs ── */
+#tabs { display: flex; border-bottom: 1px solid #1e293b; padding: 0 24px; }
+.tab-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: none;
+  color: #64748b;
+  padding: 9px 20px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: .1em;
+  transition: all .2s;
+  margin-bottom: -1px;
+}
+.tab-btn.active { background: #0f1e1c; border-color: #2a9d8f; color: #e2e8f0; }
+.tab-btn:hover:not(.active) { color: #a0aec0; }
+
+/* ── Main ── */
+#main { padding: 24px; max-width: 900px; }
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ── Drop zone ── */
+#dropZone {
+  border: 1px dashed #2a9d8f;
+  padding: 40px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s;
+  background: rgba(15,118,110,.03);
+}
+#dropZone:hover, #dropZone.dragover { background: rgba(15,118,110,.08); border-color: #0d9488; }
+#dropZone .icon { font-size: 32px; margin-bottom: 8px; }
+#dropZone p { color: #a0aec0; font-size: 13px; }
+#dropZone small { color: #475569; font-size: 11px; margin-top: 6px; display: block; }
+#fileInput { display: none; }
+
+/* ── Error ── */
+#errorBox {
+  display: none;
+  background: rgba(239,68,68,.1);
+  border: 1px solid rgba(239,68,68,.3);
+  padding: 10px 14px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: #f87171;
+}
+
+/* ── File list ── */
+#fileList { margin-top: 20px; }
+#fileListLabel { font-size: 11px; letter-spacing: .15em; color: #475569; margin-bottom: 10px; }
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid #1e293b;
+  margin-bottom: 6px;
+  background: #0d1117;
+}
+.file-name { font-size: 11px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-size { font-size: 10px; color: #475569; white-space: nowrap; }
+.analyse-btn {
+  background: #0f766e;
+  border: none;
+  color: #e2f8f5;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  letter-spacing: .08em;
+  transition: background .2s;
+  white-space: nowrap;
+}
+.analyse-btn:hover:not(:disabled) { background: #0d9488; }
+.analyse-btn:disabled { background: #1e293b; color: #475569; cursor: default; }
+
+#goFreqBtn {
+  display: none;
+  margin-top: 12px;
+  background: transparent;
+  border: 1px solid #0f766e;
+  color: #0d9488;
+  padding: 10px 20px;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  letter-spacing: .1em;
+}
+#goFreqBtn:hover { background: rgba(15,118,110,.1); }
+
+/* ── How to use ── */
+#howto {
+  margin-top: 32px;
+  padding: 16px;
+  background: rgba(15,118,110,.05);
+  border: 1px solid #1e293b;
+  font-size: 11px;
+  color: #475569;
+  line-height: 1.9;
+}
+#howto .howto-title { color: #0d9488; margin-bottom: 6px; letter-spacing: .1em; }
+#howto a { color: #0d9488; }
+
+/* ── Results panel ── */
+.result-card { margin-bottom: 20px; border: 1px solid #1e293b; padding: 16px; }
+.result-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+.result-title { color: #f0fdfa; font-weight: 600; font-size: 14px; }
+.level-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 10px;
+  background: rgba(15,118,110,.2);
+  border: 1px solid #0f766e;
+  color: #0d9488;
+  margin-left: 8px;
+}
+.result-filename { font-size: 10px; color: #475569; }
+.result-summary { font-size: 12px; color: #94a3b8; margin-bottom: 12px; line-height: 1.6; border-left: 2px solid #1e293b; padding-left: 10px; }
+.topics-label { font-size: 11px; color: #475569; letter-spacing: .1em; margin-bottom: 8px; }
+.topic-item {
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+  background: rgba(15,118,110,.04);
+  margin-bottom: 3px;
+  border-left: 2px solid #0f766e;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.topic-item .tn { flex: 1; color: #e2e8f0; min-width: 120px; }
+.topic-item .tq { color: #0d9488; }
+.topic-item .tm { color: #475569; }
+
+/* ── Frequency panel ── */
+#freqHeader { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+#freqTitle { font-size: 11px; color: #475569; letter-spacing: .1em; }
+#freqCount { font-family: 'Space Grotesk', sans-serif; font-size: 22px; color: #f0fdfa; font-weight: 700; }
+.legend { font-size: 10px; color: #475569; text-align: right; line-height: 1.7; }
+
+details { margin-bottom: 4px; }
+details summary { list-style: none; cursor: pointer; }
+details summary::-webkit-details-marker { display: none; }
+
+.topic-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-left: 3px solid;
+  background: rgba(15,118,110,.04);
+  transition: background .15s;
+  flex-wrap: nowrap;
+}
+.topic-row:hover { background: rgba(15,118,110,.1); }
+.tr-rank { width: 28px; font-size: 11px; color: #475569; text-align: right; flex-shrink: 0; }
+.tr-name { flex: 1; font-size: 13px; color: #e2e8f0; min-width: 80px; }
+.tr-bar-wrap { width: 120px; flex-shrink: 0; }
+.bar { height: 8px; border-radius: 1px; min-width: 4px; }
+.tr-count { width: 40px; font-size: 12px; text-align: right; flex-shrink: 0; }
+.tr-pct { width: 40px; font-size: 11px; color: #475569; text-align: right; flex-shrink: 0; }
+
+.detail-body {
+  padding: 8px 14px 12px 54px;
+  background: rgba(15,118,110,.04);
+  font-size: 11px;
+  border-left: 3px solid;
+}
+.detail-appeared { color: #475569; margin-bottom: 4px; }
+.year-chip {
+  display: inline-block;
+  padding: 2px 6px;
+  font-size: 10px;
+  background: rgba(15,118,110,.2);
+  border: 1px solid #0f766e;
+  margin: 2px;
+  color: #a0aec0;
+}
+.detail-marks { color: #0d9488; margin-top: 4px; }
+
+#predictionBox {
+  margin-top: 24px;
+  padding: 16px;
+  background: rgba(15,118,110,.05);
+  border: 1px solid #1e293b;
+}
+#predictionBox .pred-title { font-size: 11px; color: #0d9488; letter-spacing: .1em; margin-bottom: 10px; }
+.pred-row { display: flex; gap: 10px; margin-bottom: 6px; font-size: 12px; flex-wrap: wrap; }
+.pred-stars { color: #ff4d4d; width: 28px; flex-shrink: 0; }
+.pred-name { color: #e2e8f0; flex: 1; }
+.pred-stat { color: #475569; font-size: 11px; }
+
+#emptyResults, #emptyFreq { color: #475569; font-size: 13px; }
+
+@media (max-width: 600px) {
+  #header { padding: 16px; }
+  #main { padding: 16px; }
+  .tr-bar-wrap { width: 60px; }
+  .detail-body { padding-left: 16px; }
+}
+```
+
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+
+<div id="header">
+  <div>
+    <div class="subtitle">LC EXAM INTELLIGENCE</div>
+    <h1>Past Paper Analyser</h1>
+  </div>
+  <div class="stats">
+    <div id="statPapers">0 papers analysed</div>
+    <div id="statTopics">0 topics found</div>
+  </div>
+</div>
+
+<!-- API Key bar -->
+
+<div id="apibar">
+  <label>API KEY</label>
+  <input id="apiKeyInput" type="password" placeholder="sk-ant-api03-..." autocomplete="off" />
+  <button id="saveKeyBtn">SAVE</button>
+  <span id="keyStatus">// get free key at platform.anthropic.com</span>
+</div>
+
+<!-- Subject bar -->
+
+<div id="subjectbar">
+  <span>SUBJECT</span>
+  <select id="subjectSelect">
+    <option>Maths</option>
+    <option>Irish</option>
+    <option>English</option>
+    <option>Biology</option>
+    <option selected>Applied Technology</option>
+    <option>Geography</option>
+    <option>Accounting</option>
+    <option>Other</option>
+  </select>
+  <span class="hint">// helps AI identify topics correctly</span>
+</div>
+
+<!-- Tabs -->
+
+<div id="tabs">
+  <button class="tab-btn active" data-tab="upload">UPLOAD</button>
+  <button class="tab-btn" data-tab="results">RESULTS <span id="resultsCount"></span></button>
+  <button class="tab-btn" data-tab="frequency">FREQUENCY</button>
+</div>
+
+<!-- Main -->
+
+<div id="main">
+
+  <!-- UPLOAD PANEL -->
+
+  <div id="panel-upload" class="panel active">
+    <div id="dropZone">
+      <div class="icon">📄</div>
+      <p>Drop PDF exam papers here or click to browse</p>
+      <small>Supports multiple files — add papers one by one or all at once</small>
+    </div>
+    <input type="file" id="fileInput" accept=".pdf" multiple />
+
+```
+<div id="errorBox"></div>
+
+<div id="fileList" style="display:none">
+  <div id="fileListLabel">QUEUED FILES</div>
+  <div id="fileRows"></div>
+  <button id="goFreqBtn">→ VIEW FREQUENCY TABLE</button>
+</div>
+
+<div id="howto">
+  <div class="howto-title">HOW TO USE</div>
+  1. Enter your Anthropic API key above (free at <a href="https://platform.anthropic.com" target="_blank">platform.anthropic.com</a>)<br/>
+  2. Select your subject<br/>
+  3. Download past papers from <a href="https://www.betterexams.ie/leaving-cert" target="_blank">betterexams.ie</a> or <a href="https://www.examinations.ie/exammaterialarchive/" target="_blank">examinations.ie</a><br/>
+  4. Drop them in and click Analyse on each one<br/>
+  5. Go to FREQUENCY tab to see topic patterns &amp; predictions<br/>
+  <br/>
+  <strong style="color:#0d9488">Your API key is saved in your browser only — never sent anywhere except Anthropic.</strong>
+</div>
+```
+
+  </div>
+
+  <!-- RESULTS PANEL -->
+
+  <div id="panel-results" class="panel">
+    <div id="emptyResults">No papers analysed yet. Go to Upload tab to add PDFs.</div>
+    <div id="resultCards"></div>
+  </div>
+
+  <!-- FREQUENCY PANEL -->
+
+  <div id="panel-frequency" class="panel">
+    <div id="emptyFreq">Analyse some papers first to see frequency data.</div>
+    <div id="freqContent" style="display:none">
+      <div id="freqHeader">
+        <div>
+          <div id="freqTitle">TOPIC FREQUENCY ACROSS</div>
+          <div id="freqCount">0 Papers</div>
+        </div>
+        <div class="legend">
+          <div style="color:#ff4d4d">■ 80–100% frequency</div>
+          <div style="color:#ff8c42">■ 60–79%</div>
+          <div style="color:#ffd166">■ 40–59%</div>
+          <div style="color:#06d6a0">■ 20–39%</div>
+          <div style="color:#1a9e7e">■ &lt;20%</div>
+        </div>
+      </div>
+      <div id="topicRows"></div>
+      <div id="predictionBox">
+        <div class="pred-title">PRIORITY PREDICTION — STUDY THESE FIRST</div>
+        <div id="predRows"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────
+  let apiKey = localStorage.getItem('lc_api_key') || '';
+  let files = [];      // { id, file, status }
+  let results = [];    // parsed analysis objects
+  let processing = null;
+  let aggregated = null;
+
+  const SYSTEM_PROMPT = `You are an expert analyser of Irish Leaving Certificate exam papers.
+Your task is to extract structured information from a past exam paper PDF.
+
+You MUST respond with ONLY valid JSON (no markdown, no backticks, no explanation).
+
+Analyse the paper and return this exact JSON structure:
+{
+  "year": "e.g. 2023 or unknown",
+  "subject": "subject name",
+  "level": "Higher Level or Ordinary Level or unknown",
+  "topics": [
+    {
+      "topic": "topic name",
+      "questions": ["Q1a", "Q3b"],
+      "marks": 50,
+      "notes": "brief note about how it appeared"
+    }
+  ],
+  "summary": "2-3 sentence summary of the paper's key themes and difficulty"
+}
+
+For topics, be specific. Use standard Leaving Cert topic names. Include every topic you can identify from question headings, content, and keywords. For marks, estimate based on question structure if not explicit. List all questions where a topic appeared.`;
+
+  // ── Init ───────────────────────────────────────────────
+  if (apiKey) {
+    document.getElementById('apiKeyInput').value = apiKey;
+    setKeyStatus(true);
+  }
+
+  // ── API Key ────────────────────────────────────────────
+  document.getElementById('saveKeyBtn').addEventListener('click', () => {
+    const val = document.getElementById('apiKeyInput').value.trim();
+    if (!val) { alert('Please paste your API key first.'); return; }
+    apiKey = val;
+    localStorage.setItem('lc_api_key', val);
+    setKeyStatus(true);
+  });
+
+  function setKeyStatus(saved) {
+    const el = document.getElementById('keyStatus');
+    if (saved) {
+      el.textContent = '✓ Key saved in browser';
+      el.className = 'ok';
+    } else {
+      el.textContent = '// get free key at platform.anthropic.com';
+      el.className = '';
+    }
+  }
+
+  // ── Tabs ───────────────────────────────────────────────
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  function switchTab(name) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+  }
+
+  // ── Drop zone ──────────────────────────────────────────
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+
+  dropZone.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    handleFiles(e.dataTransfer.files);
+  });
+  fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+  function handleFiles(incoming) {
+    const pdfs = Array.from(incoming).filter(f => f.type === 'application/pdf');
+    if (!pdfs.length) { showError('No PDF files found. Please select PDF files only.'); return; }
+    pdfs.forEach(f => {
+      files.push({ id: Math.random().toString(36).slice(2), file: f, status: 'pending' });
+    });
+    renderFileList();
+  }
+
+  function renderFileList() {
+    const list = document.getElementById('fileList');
+    const rows = document.getElementById('fileRows');
+    if (!files.length) { list.style.display = 'none'; return; }
+    list.style.display = 'block';
+
+    rows.innerHTML = '';
+    files.forEach(f => {
+      const row = document.createElement('div');
+      row.className = 'file-row';
+      row.id = 'row-' + f.id;
+
+      const icon = f.status === 'done' ? '✓ ' : f.status === 'error' ? '✗ ' : '○ ';
+      const nameColor = f.status === 'done' ? '#0d9488' : f.status === 'error' ? '#f87171' : '#94a3b8';
+      const btnText = processing === f.id ? 'ANALYSING...' : f.status === 'done' ? 'DONE' : f.status === 'error' ? 'RETRY' : 'ANALYSE';
+      const btnDisabled = (f.status !== 'pending' && f.status !== 'error') || processing !== null ? 'disabled' : '';
+
+      row.innerHTML = `
+        <span class="file-name" style="color:${nameColor}">${icon}${esc(f.file.name)}</span>
+        <span class="file-size">${(f.file.size/1024).toFixed(0)}kb</span>
+        <button class="analyse-btn" ${btnDisabled} onclick="analysePDF('${f.id}')">${btnText}</button>
+      `;
+      rows.appendChild(row);
+    });
+
+    const goBtn = document.getElementById('goFreqBtn');
+    if (results.length > 0) {
+      goBtn.style.display = 'block';
+      goBtn.textContent = `→ VIEW FREQUENCY TABLE (${results.length} papers)`;
+      goBtn.onclick = () => switchTab('frequency');
+    } else {
+      goBtn.style.display = 'none';
+    }
+  }
+
+  // ── Analyse ────────────────────────────────────────────
+  async function analysePDF(id) {
+    if (!apiKey) { showError('Please enter and save your Anthropic API key first.'); return; }
+    const fileObj = files.find(f => f.id === id);
+    if (!fileObj) return;
+
+    processing = id;
+    fileObj.status = 'processing';
+    hideError();
+    renderFileList();
+
+    try {
+      const base64 = await toBase64(fileObj.file);
+      const subject = document.getElementById('subjectSelect').value;
+
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1500,
+          system: SYSTEM_PROMPT,
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } },
+              { type: 'text', text: `Analyse this Leaving Certificate exam paper. Subject context: ${subject}. Extract all topics, their question references, and approximate marks. Return ONLY valid JSON.` }
+            ]
+          }]
+        })
+      });
+
+      const data = await res.json();
+      if (data.error) throw new Error(data.error.message);
+
+      const raw = (data.content || []).map(b => b.text || '').join('').trim();
+      const clean = raw.replace(/```json|```/g, '').trim();
+      const parsed = JSON.parse(clean);
+
+      results = results.filter(r => r.id !== id);
+      results.push({ id, filename: fileObj.file.name, ...parsed });
+
+      fileObj.status = 'done';
+      computeAggregated();
+      renderFileList();
+      renderResults();
+      updateStats();
+
+    } catch (err) {
+      showError('Error analysing ' + fileObj.file.name + ': ' + err.message);
+      fileObj.status = 'error';
+      renderFileList();
+    } finally {
+      processing = null;
+      renderFileList();
+    }
+  }
+
+  function toBase64(file) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result.split(',')[1]);
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+  }
+
+  // ── Compute aggregated ─────────────────────────────────
+  function computeAggregated() {
+    const map = {};
+    results.forEach(r => {
+      (r.topics || []).forEach(t => {
+        if (!map[t.topic]) map[t.topic] = { topic: t.topic, count: 0, years: [], totalMarks: 0, appearances: [] };
+        map[t.topic].count++;
+        map[t.topic].years.push(r.year || '?');
+        map[t.topic].totalMarks += t.marks || 0;
+        map[t.topic].appearances.push({ year: r.year || '?', questions: t.questions || [], notes: t.notes || '' });
+      });
+    });
+    const sorted = Object.values(map).sort((a, b) => b.count - a.count);
+    aggregated = { topics: sorted, total: results.length };
+    renderFrequency();
+  }
+
+  // ── Render Results ─────────────────────────────────────
+  function renderResults() {
+    const empty = document.getElementById('emptyResults');
+    const cards = document.getElementById('resultCards');
+    const badge = document.getElementById('resultsCount');
+
+    if (!results.length) { empty.style.display = 'block'; cards.innerHTML = ''; badge.textContent = ''; return; }
+    empty.style.display = 'none';
+    badge.textContent = `(${results.length})`;
+
+    cards.innerHTML = results.map(r => `
+      <div class="result-card">
+        <div class="result-header">
+          <div>
+            <span class="result-title">${esc(r.subject || 'Unknown')} ${esc(r.year || '')}</span>
+            <span class="level-badge">${esc(r.level || 'HL')}</span>
+          </div>
+          <span class="result-filename">${esc(r.filename)}</span>
+        </div>
+        ${r.summary ? `<div class="result-summary">${esc(r.summary)}</div>` : ''}
+        <div class="topics-label">TOPICS IDENTIFIED (${(r.topics||[]).length})</div>
+        ${(r.topics||[]).map(t => `
+          <div class="topic-item">
+            <span class="tn">${esc(t.topic)}</span>
+            <span class="tq">${esc((t.questions||[]).join(', '))}</span>
+            ${t.marks ? `<span class="tm">~${t.marks}m</span>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    `).join('');
+  }
+
+  // ── Render Frequency ───────────────────────────────────
+  function renderFrequency() {
+    const empty = document.getElementById('emptyFreq');
+    const content = document.getElementById('freqContent');
+
+    if (!aggregated || !aggregated.topics.length) {
+      empty.style.display = 'block'; content.style.display = 'none'; return;
+    }
+    empty.style.display = 'none'; content.style.display = 'block';
+
+    document.getElementById('freqCount').textContent = aggregated.total + ' Papers';
+    const maxCount = Math.max(...aggregated.topics.map(t => t.count));
+
+    document.getElementById('topicRows').innerHTML = aggregated.topics.map((t, i) => {
+      const pct = Math.round(t.count / aggregated.total * 100);
+      const col = heatColor(t.count, maxCount);
+      const appearances = t.appearances.map(a =>
+        `<span class="year-chip">${esc(a.year)} — ${esc(a.questions.join(', '))}${a.notes ? ' // ' + esc(a.notes) : ''}</span>`
+      ).join('');
+      return `
+        <details>
+          <summary>
+            <div class="topic-row" style="border-left-color:${col}">
+              <div class="tr-rank">#${i+1}</div>
+              <div class="tr-name">${esc(t.topic)}</div>
+              <div class="tr-bar-wrap"><div class="bar" style="width:${pct}%;background:${col}"></div></div>
+              <div class="tr-count" style="color:${col}">${t.count}×</div>
+              <div class="tr-pct">${pct}%</div>
+            </div>
+          </summary>
+          <div class="detail-body" style="border-left-color:${col}">
+            <div class="detail-appeared">APPEARED IN:</div>
+            <div>${appearances}</div>
+            ${t.totalMarks > 0 ? `<div class="detail-marks">avg ~${Math.round(t.totalMarks/t.count)} marks per appearance</div>` : ''}
+          </div>
+        </details>
+      `;
+    }).join('');
+
+    document.getElementById('predRows').innerHTML = aggregated.topics.slice(0,5).map((t, i) => {
+      const stars = '★'.repeat(Math.max(1, 3 - i));
+      const pct = Math.round(t.count / aggregated.total * 100);
+      return `
+        <div class="pred-row">
+          <span class="pred-stars">${stars}</span>
+          <span class="pred-name">${esc(t.topic)}</span>
+          <span class="pred-stat">appeared ${t.count}/${aggregated.total} papers (${pct}%)</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ── Update stats in header ─────────────────────────────
+  function updateStats() {
+    document.getElementById('statPapers').textContent = results.length + ' paper' + (results.length !== 1 ? 's' : '') + ' analysed';
+    document.getElementById('statTopics').textContent = (aggregated ? aggregated.topics.length : 0) + ' topics found';
+  }
+
+  // ── Helpers ────────────────────────────────────────────
+  function heatColor(count, max) {
+    const r = count / max;
+    if (r >= 0.8) return '#ff4d4d';
+    if (r >= 0.6) return '#ff8c42';
+    if (r >= 0.4) return '#ffd166';
+    if (r >= 0.2) return '#06d6a0';
+    return '#1a9e7e';
+  }
+
+  function esc(str) {
+    return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorBox');
+    el.textContent = '⚠ ' + msg;
+    el.style.display = 'block';
+  }
+
+  function hideError() {
+    document.getElementById('errorBox').style.display = 'none';
+  }
+</script>
+
+</body>
+</html>
